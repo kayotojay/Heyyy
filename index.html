@@ -1,0 +1,650 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f2a22">
+<title>A note for you</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    /* one responsive unit: the stage is designed at 360 x 500 */
+    --u: min(1px, calc((100vw - 32px) / 360), calc((100svh - 96px) / 500));
+    --ease-out: cubic-bezier(.22, 1, .36, 1);
+    --ease-io: cubic-bezier(.65, 0, .35, 1);
+    --ink: #2f4a3c;
+    --red: #a23133;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden}
+  body{
+    min-height:100svh;
+    background:
+      radial-gradient(ellipse at 50% 40%, rgba(255,232,190,.10), transparent 55%),
+      radial-gradient(ellipse at 50% 45%, #2b5444 0%, #183d31 45%, #0b221b 100%);
+    -webkit-tap-highlight-color:transparent;
+    touch-action:manipulation;
+  }
+  .wrap{
+    position:relative;z-index:1;height:100vh;height:100dvh;
+    display:grid;place-items:center;padding-bottom:40px;
+    animation:enter 1s var(--ease-out) .1s both;
+  }
+  @keyframes enter{from{opacity:0;transform:translateY(calc(28 * var(--u))) scale(.96)}to{opacity:1;transform:none}}
+
+  /* ---------- snow ---------- */
+  .snow{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+  #snowBack{z-index:0}
+  #snowFront{z-index:2}
+  .flake{position:absolute;left:0;top:0;color:#f2f8ff;will-change:transform,opacity}
+  .flake svg{display:block;width:100%;height:100%;overflow:visible}
+  #snowFront .flake svg{filter:drop-shadow(0 0 3px rgba(190,225,255,.5))}
+
+  .fx{position:fixed;inset:0;z-index:3;pointer-events:none;overflow:hidden}
+  .fx i{position:fixed;left:0;top:0;pointer-events:none;will-change:transform,opacity}
+  .fx .shard{width:9px;height:1.6px;margin:-.8px 0 0 -4.5px;border-radius:2px;background:#eaf6ff;box-shadow:0 0 5px #bfe3ff}
+  .fx .dot{width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:#fff;box-shadow:0 0 6px 1px #cfe9ff}
+  .fx .ring{width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;border:1.5px solid rgba(225,242,255,.85)}
+
+  .hint{
+    position:fixed;left:0;right:0;z-index:2;
+    bottom:calc(18px + env(safe-area-inset-bottom));
+    text-align:center;pointer-events:none;
+    font:500 22px/1 'Caveat',cursive;color:#cfe2d5;opacity:.75;
+    transition:opacity .3s ease;
+  }
+
+  /* ---------- envelope ---------- */
+  .stage{
+    position:relative;
+    width:calc(360 * var(--u));
+    height:calc(500 * var(--u));
+    perspective:calc(1200 * var(--u));
+    border:0;padding:0;background:none;cursor:pointer;display:block;
+    font:inherit;color:inherit;
+    animation:float 5s ease-in-out 1.2s infinite;
+  }
+  .stage,.stage:focus,.stage:focus-visible{outline:none}
+  .stage:focus-visible .seal{box-shadow:0 0 0 calc(3 * var(--u)) #f6d6ad99, 0 calc(3 * var(--u)) calc(6 * var(--u)) #3a141477}
+  .stage.open{animation-play-state:paused}
+  @keyframes float{50%{transform:translateY(calc(-6 * var(--u)))}}
+
+  .stage > *{position:absolute;display:block}
+  .shadow{
+    left:10%;right:10%;bottom:calc(-6 * var(--u));height:calc(26 * var(--u));
+    background:radial-gradient(ellipse, #04120e99 0%, transparent 70%);
+    filter:blur(calc(4 * var(--u)));
+  }
+  .back,.pocket{
+    left:calc(10 * var(--u));width:calc(340 * var(--u));
+    bottom:calc(14 * var(--u));height:calc(230 * var(--u));
+    border-radius:calc(8 * var(--u));overflow:hidden;
+  }
+  .back{z-index:1}
+  .pocket{z-index:4;pointer-events:none}
+  .back svg,.pocket svg{display:block;width:100%;height:100%}
+  .grain{
+    position:absolute;inset:0;pointer-events:none;mix-blend-mode:multiply;opacity:.55;
+    clip-path:polygon(0 0,50% 56.5%,100% 0,100% 100%,0 100%); /* only the folded paper, not the opening */
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .45 0 0 0 0 .33 0 0 0 0 .2 0 0 0 .45 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+
+  /* flap: two faces (paper outside, patterned liner inside) so it flips like real paper */
+  .flap{
+    left:calc(10 * var(--u));width:calc(340 * var(--u));
+    bottom:calc(98 * var(--u));height:calc(146 * var(--u));
+    z-index:5;
+    transform-origin:50% 0;
+  }
+  .flap .face{position:absolute;inset:0}
+  .flap .face svg{display:block;width:100%;height:100%;overflow:visible}
+  .flap .inside{opacity:0}
+  /* resting "open" pose: flap folded up past the top edge (animated in JS) */
+  .flap.flap-open{z-index:2;transform:scaleY(-1)}
+  .flap.flap-open .outside{opacity:0}
+  .flap.flap-open .inside{opacity:1}
+  .back,.pocket,.flap{transition:filter .9s ease}
+  .stage.front .back,.stage.front .pocket,.stage.front .flap{filter:brightness(.86)}
+
+  /* wax seal, stuck to the flap so it lifts away with it */
+  .seal{
+    position:absolute;z-index:3;
+    left:50%;top:calc(120 * var(--u));
+    width:calc(52 * var(--u));height:calc(52 * var(--u));
+    margin-left:calc(-26 * var(--u));
+    border-radius:50% 47% 52% 48% / 48% 52% 47% 50%;
+    background:radial-gradient(circle at 35% 28%, #d9564f 0%, #ab3434 55%, #7f1f24 100%);
+    box-shadow:0 calc(3 * var(--u)) calc(6 * var(--u)) #3a141477,
+               inset 0 calc(-2 * var(--u)) calc(3 * var(--u)) #5a141877,
+               inset 0 calc(2 * var(--u)) calc(3 * var(--u)) #e9867c77;
+    display:grid;place-items:center;
+    transition:transform .3s var(--ease-out);
+  }
+  .seal::before{
+    content:'';position:absolute;inset:calc(6 * var(--u));border-radius:50%;
+    border:calc(1.5 * var(--u)) solid #00000022;box-shadow:0 1px 0 #ffffff22;
+  }
+  .seal::after{
+    content:'';position:absolute;inset:calc(-2 * var(--u));border-radius:50%;
+    border:calc(1.5 * var(--u)) solid #f6d6ad;opacity:0;
+    animation:ring 2.8s ease-out infinite;
+  }
+  @keyframes ring{0%{transform:scale(.9);opacity:.55}100%{transform:scale(1.55);opacity:0}}
+  .seal svg{width:60%;height:60%;color:#6c161b;filter:drop-shadow(0 1px 0 #ffb3a866)}
+  .stage:hover .seal{transform:scale(1.07)}
+
+  /* the letter */
+  .letter{
+    z-index:3;
+    left:calc(30 * var(--u));width:calc(300 * var(--u));
+    bottom:calc(28 * var(--u));
+    height:calc(205 * var(--u));
+    padding:calc(22 * var(--u)) calc(24 * var(--u));
+    background:linear-gradient(#fefbf3,#f8f1e1);
+    border-radius:calc(4 * var(--u));
+    box-shadow:0 calc(4 * var(--u)) calc(16 * var(--u)) #2b201722;
+    display:flex !important;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;
+    transform:translateY(0);
+    transition:transform .9s var(--ease-out), height .9s var(--ease-out), box-shadow .9s var(--ease-out);
+  }
+  .letter::before{
+    content:'';position:absolute;inset:calc(9 * var(--u));
+    border:1px solid #e6dac0;border-radius:calc(2 * var(--u));pointer-events:none;
+  }
+  .r{
+    display:block;opacity:0;transform:translateY(calc(8 * var(--u)));
+    transition:opacity .35s ease, transform .35s ease;
+  }
+  .greet{font:700 calc(48 * var(--u))/1 'Caveat',cursive;color:var(--red)}
+  /* [wave] effect: every letter bobs on its own phase */
+  .greet span{display:inline-block;animation:wave 1.8s ease-in-out infinite;animation-delay:calc(var(--k) * -.16s)}
+  @keyframes wave{
+    0%,100%{transform:translateY(0) rotate(-2.5deg)}
+    50%{transform:translateY(calc(-7 * var(--u))) rotate(2.5deg)}
+  }
+  .line{font:500 calc(24 * var(--u))/1.15 'Caveat',cursive;color:var(--ink);margin-top:calc(8 * var(--u));text-wrap:balance}
+  .sig{font:700 calc(27 * var(--u))/1 'Caveat',cursive;color:var(--red);margin-top:calc(16 * var(--u))}
+  .orn{width:calc(20 * var(--u));height:calc(20 * var(--u));margin-top:calc(10 * var(--u));color:var(--red)}
+  .orn svg{display:block;width:100%;height:100%}
+
+  /* ---------- sequence ---------- */
+  .stage.open .seal::after{animation:none;opacity:0}
+  .stage.risen .letter{transform:translateY(calc(-250 * var(--u))) rotate(-1.2deg)}
+  .stage.front .letter{
+    z-index:7;
+    height:calc(320 * var(--u));
+    transform:translateY(calc(-84 * var(--u))) rotate(0deg);
+    box-shadow:0 calc(18 * var(--u)) calc(40 * var(--u)) #0b1f1866;
+  }
+  .stage.front .r{
+    opacity:1;transform:none;
+    transition:opacity .6s ease calc(.35s + var(--i) * .22s), transform .8s var(--ease-out) calc(.35s + var(--i) * .22s);
+  }
+
+  /* closing: don't wait for the open-delays */
+  .stage.closing .letter{transition:transform .9s var(--ease-out), height .9s var(--ease-out), box-shadow .9s var(--ease-out), z-index 0s .6s}
+
+  @media (prefers-reduced-motion: reduce){
+    .stage,.seal::after,.greet span{animation:none}
+    .flap,.letter,.r{transition-duration:.01s!important;transition-delay:0s!important}
+  }
+</style>
+</head>
+<body>
+  <div class="snow" id="snowBack" aria-hidden="true"></div>
+
+  <main class="wrap">
+    <button class="stage" id="env" aria-label="Open the envelope" aria-expanded="false">
+      <span class="shadow"></span>
+
+      <!-- inside of the envelope (patterned liner) -->
+      <span class="back">
+        <svg viewBox="0 0 340 230" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <pattern id="linerA" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect width="14" height="14" fill="#7f2a30"/>
+              <path d="M0 7H14M7 0V14" stroke="#6a2026" stroke-width="1"/>
+              <circle cx="7" cy="7" r="1.7" fill="#96383d"/>
+            </pattern>
+            <linearGradient id="linerShadeA" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#000" stop-opacity=".28"/>
+              <stop offset=".6" stop-color="#000" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <rect width="340" height="230" fill="url(#linerA)"/>
+          <rect width="340" height="230" fill="url(#linerShadeA)"/>
+        </svg>
+      </span>
+
+      <!-- the letter -->
+      <span class="letter" aria-live="polite">
+        <span class="greet r" style="--i:0">Hiiiiii,</span>
+        <span class="line r" style="--i:1">I hope today was gentle with&nbsp;you.</span>
+        <span class="line r" style="--i:2">And if it wasn’t, you still made it&nbsp;through.</span>
+        <span class="line r" style="--i:3">Be kind to yourself tonight.</span>
+        <span class="orn r" style="--i:5" id="ornament"></span>
+      </span>
+
+      <!-- flap -->
+      <span class="flap">
+        <span class="face outside">
+          <svg viewBox="0 0 340 146" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="flapG" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#f4e6c8"/>
+                <stop offset="1" stop-color="#e8d1a8"/>
+              </linearGradient>
+            </defs>
+            <polygon points="0,0 340,0 170,146" fill="url(#flapG)" stroke="#c9ad82" stroke-opacity=".75" stroke-width="1" stroke-linejoin="round"/>
+          </svg>
+          <span class="seal" id="seal" aria-hidden="true"></span>
+        </span>
+        <span class="face inside">
+          <svg viewBox="0 0 340 146" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <pattern id="linerB" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                <rect width="14" height="14" fill="#7f2a30"/>
+                <path d="M0 7H14M7 0V14" stroke="#6a2026" stroke-width="1"/>
+                <circle cx="7" cy="7" r="1.7" fill="#96383d"/>
+              </pattern>
+              <linearGradient id="linerShadeB" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#000" stop-opacity="0"/>
+                <stop offset="1" stop-color="#000" stop-opacity=".25"/>
+              </linearGradient>
+            </defs>
+            <polygon points="0,0 340,0 170,146" fill="url(#linerB)" stroke="#5a1a20" stroke-opacity=".6" stroke-width="1" stroke-linejoin="round"/>
+            <polygon points="0,0 340,0 170,146" fill="url(#linerShadeB)"/>
+          </svg>
+        </span>
+      </span>
+
+      <!-- front of the envelope: two side folds + bottom fold -->
+      <span class="pocket">
+        <svg viewBox="0 0 340 230" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="sideL" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#e6cfa8"/>
+              <stop offset="1" stop-color="#f0dfbd"/>
+            </linearGradient>
+            <linearGradient id="sideR" x1="1" y1="0" x2="0" y2="0">
+              <stop offset="0" stop-color="#e6cfa8"/>
+              <stop offset="1" stop-color="#f0dfbd"/>
+            </linearGradient>
+            <linearGradient id="bottomG" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#f7ead0"/>
+              <stop offset="1" stop-color="#ecd7b0"/>
+            </linearGradient>
+            <filter id="foldShadow" x="-5%" y="-20%" width="110%" height="140%">
+              <feDropShadow dx="0" dy="-1.6" stdDeviation="2.2" flood-color="#6b4c2e" flood-opacity=".32"/>
+            </filter>
+          </defs>
+          <polygon points="0,0 170,130 0,230" fill="url(#sideL)" stroke="#cdb48b" stroke-opacity=".7" stroke-width=".8" stroke-linejoin="round"/>
+          <polygon points="340,0 170,130 340,230" fill="url(#sideR)" stroke="#cdb48b" stroke-opacity=".7" stroke-width=".8" stroke-linejoin="round"/>
+
+          <!-- postage stamp + postmark (right fold) -->
+          <g opacity=".55" fill="none" stroke="#6f6252" stroke-width="1.1" stroke-linecap="round">
+            <circle cx="266" cy="112" r="15"/>
+            <path d="M213 120q5-4 10 0t10 0t10 0M213 128q5-4 10 0t10 0t10 0M213 136q5-4 10 0t10 0t10 0"/>
+          </g>
+          <g transform="rotate(4 297 95)">
+            <rect x="276" y="68" width="42" height="54" fill="#fbf4e2" stroke="#bfa478" stroke-width="1.4" stroke-dasharray="2 2"/>
+            <rect x="281" y="73" width="32" height="44" fill="none" stroke="#a23133" stroke-opacity=".55" stroke-width=".8"/>
+            <g id="stampFlake" transform="translate(297 95) scale(.3)" stroke="#a23133" stroke-width="5.5" fill="none" stroke-linecap="round" stroke-linejoin="round"></g>
+          </g>
+
+          <polygon points="0,230 170,128 340,230" fill="url(#bottomG)" filter="url(#foldShadow)" stroke="#d2b98f" stroke-opacity=".7" stroke-width=".8" stroke-linejoin="round"/>
+          <text x="170" y="212" text-anchor="middle" font-family="Caveat, cursive" font-weight="700" font-size="28" fill="#3b5446" transform="rotate(-2 170 212)">for T</text>
+          <path d="M.5 0V222a8 8 0 0 0 8 8H331.5a8 8 0 0 0 8-8V0" fill="none" stroke="#c4a87c" stroke-opacity=".7"/>
+        </svg>
+        <span class="grain"></span>
+      </span>
+    </button>
+  </main>
+
+  <p class="hint" id="hint">tap the envelope to open it</p>
+  <div class="snow" id="snowFront" aria-hidden="true"></div>
+  <div class="fx" id="fx" aria-hidden="true"></div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const env = $('env'), hint = $('hint'), fx = $('fx');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const f2 = n => +n.toFixed(2);
+
+  /* size the whole scene to the real window so nothing gets cropped */
+  function fit() {
+    const u = Math.max(.35, Math.min(1, (innerWidth - 32) / 360, (innerHeight - 96) / 500));
+    document.documentElement.style.setProperty('--u', u + 'px');
+  }
+  fit();
+  addEventListener('resize', fit);
+
+  /* ---------- snowflake generator: six-fold dendrite crystals ---------- */
+  function flakeInner({ nb = 3, ang = 52, len = .9, tip = true, ring = false } = {}) {
+    const R = 44, a = ang * Math.PI / 180, s = Math.sin(a), c = Math.cos(a);
+    let d = `M0 0V${-R}`;
+    for (let i = 0; i < nb; i++) {
+      const t = nb > 1 ? i / (nb - 1) : .5;
+      const dist = R * (.28 + .5 * t);
+      const L = R * len * (.5 - .28 * t);
+      const dx = f2(L * s), dy = f2(dist + L * c), dd = f2(dist);
+      d += `M0 ${-dd}L${dx} ${-dy}M0 ${-dd}L${-dx} ${-dy}`;
+    }
+    if (tip) d += `M-5.5 ${-R + 8}L0 ${-R}L5.5 ${-R + 8}`;
+    let out = '';
+    for (let k = 0; k < 6; k++) out += `<path transform="rotate(${k * 60})" d="${d}"/>`;
+    if (ring) {
+      const rr = R * .24;
+      const pts = [0, 1, 2, 3, 4, 5].map(k => {
+        const t = k * Math.PI / 3;
+        return `${f2(rr * Math.sin(t))} ${f2(-rr * Math.cos(t))}`;
+      });
+      out += `<path d="M${pts.join('L')}Z"/>`;
+    }
+    return out;
+  }
+  const flakeSVG = (o, sw) =>
+    `<svg viewBox="-50 -50 100 100" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${flakeInner(o)}</svg>`;
+  const randOpts = () => ({
+    nb: 2 + (Math.random() * 3 | 0),
+    ang: rnd(38, 62),
+    len: rnd(.75, 1.05),
+    tip: Math.random() < .6,
+    ring: Math.random() < .35
+  });
+
+  // wave text: split the greeting into per-letter spans
+  const greet = document.querySelector('.greet');
+  const greetText = greet.textContent;
+  greet.setAttribute('aria-label', greetText);
+  greet.innerHTML = [...greetText].map((ch, i) => `<span aria-hidden="true" style="--k:${i}">${ch}</span>`).join('');
+
+  // decorative crystals: seal, stamp, letter ornament
+  $('seal').innerHTML = flakeSVG({ nb: 2, ang: 50, len: .9, tip: true }, 6);
+  $('stampFlake').innerHTML = flakeInner({ nb: 3, ang: 50, len: .9, tip: true, ring: true });
+  $('ornament').innerHTML = flakeSVG({ nb: 3, ang: 52, len: .9, tip: true, ring: true }, 5);
+
+  /* ---------- envelope state machine ---------- */
+  let state = 'closed';      // closed | opening | open | closing
+  let timers = [];
+  let popped = false;
+  const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+  const clear = () => { timers.forEach(clearTimeout); timers = []; };
+
+  let hintTimer;
+  function setHint(text) {
+    if (hint.textContent === text) return;
+    clearTimeout(hintTimer);
+    hint.style.opacity = 0;
+    hintTimer = setTimeout(() => { hint.textContent = text; hint.style.opacity = ''; }, 300);
+  }
+  function updateHint() {
+    if (state === 'open') setHint(popped ? 'tap the envelope to close it' : 'psst… try tapping a snowflake');
+    else if (state === 'closed') setHint('tap the envelope to open it');
+    else setHint('');
+  }
+
+  /* flap: a flat 2D fold (no 3D transforms), faces swap at the edge-on moment */
+  const flap = document.querySelector('.flap');
+  const faceOut = flap.querySelector('.outside');
+  const faceIn = flap.querySelector('.inside');
+  const sealEl = $('seal');
+  const EASE = 'cubic-bezier(.45,0,.3,1)';
+  function playFlap(frames, faceFrames, opts, done) {
+    const anims = [
+      flap.animate(frames, opts),
+      faceOut.animate(faceFrames.out, opts),
+      faceIn.animate(faceFrames.in, opts)
+    ];
+    anims[0].onfinish = () => { done(); anims.forEach(a => a.cancel()); };
+  }
+  function flipOpen() {
+    if (reduce) { flap.classList.add('flap-open'); return; }
+    sealEl.animate(
+      [{ transform: 'scale(1)' }, { transform: 'scale(.82)' }, { transform: 'scale(1.1)' }, { transform: 'scale(1)' }],
+      { duration: 280, easing: 'ease-out' }
+    );
+    playFlap(
+      [
+        { transform: 'scaleY(1)',     filter: 'brightness(1)',   zIndex: 5, offset: 0 },
+        { transform: 'scaleY(.02)',   filter: 'brightness(.76)', zIndex: 5, offset: .42 },
+        { transform: 'scaleY(-.5)',   filter: 'brightness(.84)', zIndex: 2, offset: .62 },
+        { transform: 'scaleY(-1.07)', filter: 'brightness(.95)', zIndex: 2, offset: .88 },
+        { transform: 'scaleY(-1)',    filter: 'brightness(1)',   zIndex: 2, offset: 1 }
+      ],
+      {
+        out: [{ opacity: 1, offset: 0 }, { opacity: 1, offset: .42 }, { opacity: 0, offset: .43 }, { opacity: 0, offset: 1 }],
+        in:  [{ opacity: 0, offset: 0 }, { opacity: 0, offset: .42 }, { opacity: 1, offset: .43 }, { opacity: 1, offset: 1 }]
+      },
+      { duration: 820, delay: 160, easing: EASE, fill: 'both' },
+      () => flap.classList.add('flap-open')
+    );
+  }
+  function flipClose() {
+    const finish = () => {
+      flap.classList.remove('flap-open');
+      if (!reduce) sealEl.animate(
+        [{ transform: 'scale(1.35)', opacity: 0 }, { transform: 'scale(.9)', opacity: 1, offset: .6 }, { transform: 'scale(1)', opacity: 1 }],
+        { duration: 420, easing: 'ease-out' }
+      );
+    };
+    if (reduce) { finish(); return; }
+    playFlap(
+      [
+        { transform: 'scaleY(-1)',   filter: 'brightness(1)',   zIndex: 2, offset: 0 },
+        { transform: 'scaleY(-.5)',  filter: 'brightness(.84)', zIndex: 2, offset: .4 },
+        { transform: 'scaleY(.02)',  filter: 'brightness(.76)', zIndex: 5, offset: .58 },
+        { transform: 'scaleY(1.05)', filter: 'brightness(.97)', zIndex: 5, offset: .88 },
+        { transform: 'scaleY(1)',    filter: 'brightness(1)',   zIndex: 5, offset: 1 }
+      ],
+      {
+        out: [{ opacity: 0, offset: 0 }, { opacity: 0, offset: .58 }, { opacity: 1, offset: .59 }, { opacity: 1, offset: 1 }],
+        in:  [{ opacity: 1, offset: 0 }, { opacity: 1, offset: .58 }, { opacity: 0, offset: .59 }, { opacity: 0, offset: 1 }]
+      },
+      { duration: 820, easing: EASE, fill: 'both' },
+      finish
+    );
+  }
+
+  function open() {
+    clear(); state = 'opening';
+    env.classList.remove('closing');
+    env.classList.add('open');
+    flipOpen();                                       // seal presses, flap folds up
+    later(() => env.classList.add('risen'), 800);     // letter slides out
+    later(() => env.classList.add('front'), 1700);    // letter comes forward
+    later(() => { state = 'open'; updateHint(); }, 2700);
+    env.setAttribute('aria-expanded', 'true');
+    env.setAttribute('aria-label', 'Close the envelope');
+    updateHint();
+  }
+
+  function close() {
+    clear(); state = 'closing';
+    env.classList.add('closing');
+    env.classList.remove('front');                       // back up above the envelope
+    later(() => env.classList.remove('risen'), 800);     // slide back inside
+    later(() => flipClose(), 1750);                      // flap folds back down
+    later(() => { env.classList.remove('open', 'closing'); state = 'closed'; updateHint(); }, 2800);
+    env.setAttribute('aria-expanded', 'false');
+    env.setAttribute('aria-label', 'Open the envelope');
+    updateHint();
+  }
+
+  env.addEventListener('click', () => {
+    if (state === 'closed') open();
+    else if (state === 'open') close();
+  });
+
+  /* ---------- snow ---------- */
+  let W = innerWidth, H = innerHeight;
+  addEventListener('resize', () => { W = innerWidth; H = innerHeight; });
+
+  const flakes = [];
+  function draw(f) {
+    f.el.style.transform = `translate3d(${f.x - f.size / 2}px,${f.y - f.size / 2}px,0) rotate(${f.rot}deg)`;
+  }
+  function reset(f, anywhere) {
+    const depth = f.front ? rnd(.62, 1) : rnd(0, .62);        // 0 far -> 1 near
+    f.size = 9 + depth * 27;
+    f.op = .3 + depth * .6;
+    f.vy = (16 + depth * 44) * (reduce ? .5 : 1);
+    f.sway = rnd(.4, 1.1);
+    f.amp = rnd(6, 18) * (reduce ? .3 : 1);
+    f.ph = rnd(0, 6.28);
+    f.rot = rnd(0, 360);
+    f.spin = rnd(-28, 28) * (reduce ? .3 : 1);
+    f.ex = f.ey = f.er = 0;
+    f.state = 'fall'; f.life = 0;
+    f.x = rnd(0, W);
+    f.y = anywhere ? rnd(-20, H) : -f.size * 1.5;
+    const sw = Math.max(3.2, Math.min(7, 115 / f.size));
+    f.el.style.width = f.el.style.height = f.size + 'px';
+    f.el.style.opacity = f.op;
+    f.el.innerHTML = flakeSVG(randOpts(), sw);
+    f.svg = f.el.firstElementChild;
+    draw(f);
+  }
+
+  let total = Math.max(24, Math.min(56, Math.round(W * H / 24000)));
+  if (reduce) total = Math.round(total / 2);
+  const nFront = Math.round(total * .28);
+  for (let i = 0; i < total; i++) {
+    const front = i < nFront;
+    const el = document.createElement('div');
+    el.className = 'flake';
+    $(front ? 'snowFront' : 'snowBack').appendChild(el);
+    const f = { el, front };
+    flakes.push(f);
+    reset(f, true);
+  }
+
+  /* pointer = a soft breeze */
+  const ptr = { x: -999, y: -999, on: false };
+  addEventListener('pointermove', e => { ptr.x = e.clientX; ptr.y = e.clientY; ptr.on = true; });
+  addEventListener('pointerdown', e => { ptr.x = e.clientX; ptr.y = e.clientY; ptr.on = true; });
+  addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') ptr.on = false; });
+  addEventListener('pointercancel', () => { ptr.on = false; });
+  document.documentElement.addEventListener('pointerleave', () => { ptr.on = false; });
+
+  /* ---------- tapping a snowflake ---------- */
+  function ring(x, y) {
+    const e = document.createElement('i');
+    e.className = 'ring';
+    fx.appendChild(e);
+    e.animate(
+      [{ transform: `translate(${x}px,${y}px) scale(.4)`, opacity: .9 },
+       { transform: `translate(${x}px,${y}px) scale(3.4)`, opacity: 0 }],
+      { duration: 560, easing: 'cubic-bezier(.2,.7,.3,1)' }
+    ).onfinish = () => e.remove();
+  }
+  function sparkle(x, y, size) {
+    const n = 10;
+    for (let i = 0; i < n; i++) {
+      const e = document.createElement('i');
+      e.className = i % 3 ? 'shard' : 'dot';
+      fx.appendChild(e);
+      const ang = i / n * Math.PI * 2 + rnd(-.25, .25);
+      const dist = rnd(26, 62) + size * .6;
+      const dx = Math.cos(ang) * dist, dy = Math.sin(ang) * dist, rot = ang * 180 / Math.PI;
+      e.animate(
+        [{ transform: `translate(${x}px,${y}px) rotate(${rot}deg) scale(1)`, opacity: 1 },
+         { transform: `translate(${x + dx}px,${y + dy + 14}px) rotate(${rot}deg) scale(.3)`, opacity: 0 }],
+        { duration: rnd(520, 850), easing: 'cubic-bezier(.15,.7,.3,1)' }
+      ).onfinish = () => e.remove();
+    }
+  }
+  function shock(src) {
+    for (const g of flakes) {
+      if (g === src || g.state !== 'fall') continue;
+      const dx = g.x - src.x, dy = g.y - src.y, d = Math.hypot(dx, dy);
+      if (d > 160 || d < 1) continue;
+      const k = 1 - d / 160;
+      g.ex += dx / d * k * 340;
+      g.ey += dy / d * k * 340;
+      g.er += (Math.random() < .5 ? -1 : 1) * k * 420;
+    }
+  }
+  function pop(f) {
+    popped = true; updateHint();
+    if (navigator.vibrate) navigator.vibrate(8);
+    if (!reduce) { ring(f.x, f.y); sparkle(f.x, f.y, f.size); shock(f); }
+    if (reduce || Math.random() < .55) {
+      // shatter
+      f.state = 'shatter';
+      const a = f.svg.animate(
+        [{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(1.9)', opacity: 0 }],
+        { duration: 240, easing: 'ease-out', fill: 'forwards' }
+      );
+      a.onfinish = () => { a.cancel(); f.state = 'wait'; f.wait = rnd(.5, 1.6); f.el.style.opacity = 0; };
+    } else {
+      // twirl away
+      f.state = 'twirl'; f.life = 0;
+      f.ey = -rnd(380, 480); f.ex = rnd(-90, 90);
+      f.er = rnd(700, 1000) * (Math.random() < .5 ? -1 : 1);
+    }
+  }
+  function pick(x, y) {
+    const r = env.getBoundingClientRect();
+    let best = null, bd = 1e9;
+    for (const f of flakes) {
+      if (f.state !== 'fall') continue;
+      // flakes drawn behind the envelope can't be tapped through it
+      if (!f.front && f.x > r.left && f.x < r.right && f.y > r.top && f.y < r.bottom) continue;
+      const d = Math.hypot(f.x - x, f.y - y), rad = Math.max(f.size * .5 + 10, 22);
+      if (d < rad && d < bd) { best = f; bd = d; }
+    }
+    return best;
+  }
+  // capture phase: a tap that lands on a flake catches it instead of toggling the envelope
+  addEventListener('click', e => {
+    if (e.detail === 0) return;               // keyboard activation
+    const f = pick(e.clientX, e.clientY);
+    if (f) { e.stopPropagation(); e.preventDefault(); pop(f); }
+  }, true);
+
+  /* ---------- loop ---------- */
+  let last = performance.now(), T = 0;
+  function tick(now) {
+    const dt = Math.min(.05, (now - last) / 1000); last = now; T += dt;
+    const damp = Math.exp(-2.2 * dt), dampR = Math.exp(-1.6 * dt);
+    for (const f of flakes) {
+      if (f.state === 'shatter') continue;
+      if (f.state === 'wait') { f.wait -= dt; if (f.wait <= 0) reset(f, false); continue; }
+
+      if (ptr.on && !reduce) {
+        const dx = f.x - ptr.x, dy = f.y - ptr.y, d2 = dx * dx + dy * dy;
+        if (d2 < 12100 && d2 > 1) {
+          const d = Math.sqrt(d2), k = 1 - d / 110;
+          f.ex += dx / d * k * 420 * dt * 10;
+          f.ey += dy / d * k * 260 * dt * 10;
+          f.er += (dx > 0 ? 1 : -1) * k * 500 * dt;
+        }
+      }
+      f.ex *= damp; f.ey *= damp; f.er *= dampR;
+      f.x += (Math.sin(T * f.sway + f.ph) * f.amp + f.ex) * dt;
+      f.y += (f.vy + f.ey) * dt;
+      f.rot += (f.spin + f.er) * dt;
+
+      if (f.state === 'twirl') {
+        f.life += dt;
+        const k = 1 - f.life / .9;
+        if (k <= 0) { f.state = 'wait'; f.wait = rnd(.4, 1.2); f.el.style.opacity = 0; continue; }
+        f.el.style.opacity = f.op * k;
+      }
+      if (f.y > H + f.size) { f.y = -f.size * 1.5; f.x = rnd(0, W); f.ex = f.ey = 0; }
+      if (f.x < -f.size) f.x = W + f.size; else if (f.x > W + f.size) f.x = -f.size;
+      draw(f);
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
